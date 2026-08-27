@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mard-bead-inventory",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-26",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/auth/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mard-bead-inventory-db",
+      "database_id": "d9d6e96d-603a-4124-ba8d-646ebe8d4e88",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "test"
+  }
+
+  // 测试版没有配置邮件服务时，注册页面会显示测试验证链接。
+  // 正式开放注册前，请按README配置Cloudflare Email Sending，
+  // 添加 EMAIL 发送绑定、EMAIL_FROM，并把 APP_ENV 改为 production。
+}

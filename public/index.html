@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拼豆图纸生成器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .header p { font-size: 13px; opacity: 0.9; margin-top: 5px; }
+        .main-container {
+            display: flex;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+            gap: 20px;
+        }
+        .panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            padding: 20px;
+        }
+        .left-panel { width: 280px; flex-shrink: 0; }
+        .center-panel { flex: 1; min-width: 0; }
+        .right-panel { width: 320px; flex-shrink: 0; }
+        .section-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .upload-area {
+            border: 2px dashed #d0d7de;
+            border-radius: 10px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #fafbfc;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 40px; margin-bottom: 10px; }
+        .upload-text { font-size: 14px; color: #666; }
+        .upload-hint { font-size: 12px; color: #999; margin-top: 5px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        .form-group select, .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-group select:focus, .form-group input:focus {
+            border-color: #667eea;
+        }
+        .size-inputs {
+            display: flex;
+            gap: 10px;
+        }
+        .size-inputs input { flex: 1; text-align: center; }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-secondary {
+            background: #f0f3ff;
+            color: #667eea;
+            border: 1px solid #d0d7de;
+        }
+        .btn-secondary:hover { background: #e0e6ff; }
+        .btn-success {
+            background: #52c41a;
+            color: white;
+        }
+        .btn-success:hover { opacity: 0.9; }
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .toggle-label { font-size: 13px; color: #555; }
+        .toggle-switch {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            background: #ccc;
+            border-radius: 11px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .toggle-switch.active { background: #667eea; }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.3s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .toggle-switch.active::after { transform: translateX(18px); }
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 400px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 1px dashed #d0d7de;
+            position: relative;
+            overflow: auto;
+        }
+        .canvas-container.has-image {
+            border-style: solid;
+            background: white;
+        }
+        #pixelCanvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+        #pixelCanvas.editing { cursor: pointer; }
+        .empty-state {
+            text-align: center;
+            color: #999;
+        }
+        .empty-state .icon { font-size: 48px; margin-bottom: 10px; }
+        .zoom-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .zoom-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid #d0d7de;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .zoom-btn:hover { background: #f0f3ff; border-color: #667eea; }
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .stats-table th {
+            text-align: left;
+            padding: 8px 5px;
+            color: #666;
+            font-weight: 500;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .stats-table td {
+            padding: 6px 5px;
+            border-bottom: 1px solid #f5f5f5;
+            vertical-align: middle;
+        }
+        .color-swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid rgba(0,0,0,0.1);
+            display: inline-block;
+        }
+        .color-code { font-family: monospace; font-size: 11px; color: #888; }
+        .color-count {
+            font-weight: 600;
+            color: #667eea;
+        }
+        .color-name { font-size: 11px; color: #555; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .total-row {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        .library-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 5px;
+            border: 1px solid #f0f0f0;
+            border-radius: 8px;
+        }
+        .library-color {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .library-color:hover { transform: scale(1.15); z-index: 10; }
+        .library-color.selected { border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.3); }
+        .library-color .tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 100;
+            margin-bottom: 5px;
+        }
+        .library-color:hover .tooltip { opacity: 1; }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+        .modal-close:hover { color: #333; }
+        .color-form { display: flex; flex-direction: column; gap: 12px; }
+        .color-form input {
+            padding: 10px 12px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .color-preview-box {
+            width: 60px;
+            height: 60px;
+            border-radius: 8px;
+            border: 1px solid #d0d7de;
+            margin: 0 auto;
+        }
+        .color-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .color-list-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .color-list-item .swatch { width: 24px; height: 24px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.1); flex-shrink: 0; }
+        .color-list-item .info { flex: 1; }
+        .color-list-item .name { font-size: 13px; font-weight: 500; }
+        .color-list-item .code { font-size: 11px; color: #999; }
+        .color-list-item .actions { display: flex; gap: 5px; }
+        .color-list-item .actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            color: #999;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .color-list-item .actions button:hover { background: #f0f0f0; color: #333; }
+        .color-list-item .actions button:disabled { cursor: not-allowed; opacity: 0.35; }
+        .palette-note { font-size: 11px; color: #888; line-height: 1.5; margin: -6px 0 10px; }
+        .pixel-editor-modal .color-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+        .pixel-editor-modal .color-option {
+            aspect-ratio: 1;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .pixel-editor-modal .color-option:hover { transform: scale(1.1); }
+        .pixel-editor-modal .color-option.selected { border-color: #667eea; }
+        .pixel-editor-modal .current-pixel {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 2px solid #d0d7de;
+            margin: 0 auto 15px;
+        }
+        .export-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .export-option {
+            padding: 15px;
+            border: 2px solid #f0f0f0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .export-option:hover { border-color: #667eea; background: #f0f3ff; }
+        .export-option .icon { font-size: 28px; }
+        .export-option .info h4 { font-size: 14px; margin-bottom: 3px; }
+        .export-option .info p { font-size: 12px; color: #888; }
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #f0f0f0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 10px;
+            display: none;
+        }
+        .progress-bar.active { display: block; }
+        .progress-bar .fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 2000;
+            opacity: 0;
+            transition: all 0.3s;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        .template-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .template-tag {
+            padding: 4px 10px;
+            background: #f0f3ff;
+            color: #667eea;
+            border-radius: 12px;
+            font-size: 11px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .template-tag:hover, .template-tag.active {
+            background: #667eea;
+            color: white;
+        }
+        .account-bar { position:absolute; right:24px; top:18px; display:flex; align-items:center; gap:8px; }
+        .account-button { border:1px solid rgba(255,255,255,.55); background:rgba(255,255,255,.16); color:#fff; padding:8px 13px; border-radius:999px; cursor:pointer; font-size:12px; }
+        .account-button:hover { background:rgba(255,255,255,.25); }
+        .inventory-card { border:1px solid #e7e9f3; border-radius:10px; padding:12px; background:#fafbff; font-size:12px; }
+        .inventory-empty { color:#777; line-height:1.7; text-align:center; padding:8px; }
+        .inventory-toolbar { display:flex; gap:7px; margin-bottom:10px; }
+        .inventory-toolbar input { flex:1; min-width:0; padding:8px 10px; border:1px solid #d0d7de; border-radius:7px; }
+        .mini-btn { border:0; border-radius:7px; background:#667eea; color:#fff; padding:7px 9px; font-size:11px; cursor:pointer; white-space:nowrap; }
+        .mini-btn.secondary { background:#edf0ff; color:#5b65cc; border:1px solid #d7dcff; }
+        .mini-btn.danger { background:#fff0f0; color:#d4380d; border:1px solid #ffd4cc; }
+        .stock-list { max-height:260px; overflow:auto; border-top:1px solid #eceef5; }
+        .stock-row { display:grid; grid-template-columns:22px 48px 1fr auto; gap:7px; align-items:center; padding:7px 2px; border-bottom:1px solid #f0f1f5; }
+        .stock-row .dot { width:18px; height:18px; border-radius:4px; border:1px solid rgba(0,0,0,.12); }
+        .stock-row .qty { font-weight:700; color:#333; }
+        .compare-box { margin-top:12px; border-radius:10px; padding:12px; background:#f7f8ff; border:1px solid #e1e5ff; }
+        .compare-summary { font-weight:600; margin-bottom:8px; }
+        .compare-summary.good { color:#389e0d; }
+        .compare-summary.bad { color:#cf1322; }
+        .compare-row { display:grid; grid-template-columns:45px repeat(3,1fr); gap:5px; font-size:11px; padding:5px 0; border-bottom:1px solid #eceef6; }
+        .compare-row.short { color:#cf1322; font-weight:600; }
+        .auth-tabs { display:flex; gap:8px; margin-bottom:16px; }
+        .auth-tab { flex:1; border:1px solid #d9dcec; background:#fff; padding:9px; border-radius:8px; cursor:pointer; }
+        .auth-tab.active { background:#667eea; color:#fff; border-color:#667eea; }
+        .cloud-form { display:flex; flex-direction:column; gap:10px; }
+        .cloud-form input, .cloud-form textarea { width:100%; padding:10px 12px; border:1px solid #d0d7de; border-radius:8px; font:inherit; }
+        .cloud-form textarea { min-height:130px; resize:vertical; }
+        .form-message { font-size:12px; line-height:1.6; padding:9px; border-radius:7px; background:#f7f8fb; color:#555; word-break:break-all; }
+        .history-list { display:flex; flex-direction:column; gap:9px; }
+        .history-item { border:1px solid #eceef5; border-radius:9px; padding:10px; font-size:12px; }
+        .history-head { display:flex; justify-content:space-between; gap:10px; font-weight:600; }
+        .history-meta { color:#888; margin-top:5px; line-height:1.6; }
+        .hidden { display: none !important; }
+        @media (max-width: 1200px) {
+            .main-container { flex-direction: column; }
+            .left-panel, .right-panel { width: 100%; }
+        }
+        @media (max-width: 680px) {
+            .header { padding:18px 12px 62px; }
+            .account-bar { left:12px; right:12px; top:auto; bottom:14px; justify-content:center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎨 拼豆图纸生成器</h1>
+        <p>上传图片，自动生成 MARD 像素拼豆图纸 | 颜色匹配 | 用量统计 | 导出打印</p>
+        <div class="account-bar">
+            <span id="accountLabel" style="font-size:12px;opacity:.9">游客模式</span>
+            <button class="account-button" id="accountBtn">登录 / 注册</button>
+            <button class="account-button hidden" id="logoutBtn">退出</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- 左侧面板 -->
+        <div class="left-panel panel">
+            <div class="section-title">📤 上传图片</div>
+            <div class="upload-area" id="uploadArea">
+                <input type="file" id="fileInput" accept="image/*">
+                <div class="upload-icon">📷</div>
+                <div class="upload-text">点击或拖拽上传图片</div>
+                <div class="upload-hint">支持 JPG、PNG 格式</div>
+            </div>
+
+            <div class="section-title" style="margin-top:20px">📐 尺寸设置</div>
+            <div class="form-group">
+                <label>拼豆板模板</label>
+                <div class="template-tags" id="templateTags">
+                    <span class="template-tag active" data-w="52" data-h="52">52×52</span>
+                    <span class="template-tag" data-w="78" data-h="78">78×78</span>
+                    <span class="template-tag" data-w="104" data-h="104">104×104</span>
+                    <span class="template-tag" data-w="0" data-h="0">自定义</span>
+                </div>
+            </div>
+            <div class="form-group" id="customSizeGroup" style="display:none">
+                <label>自定义尺寸</label>
+                <div class="size-inputs">
+                    <input type="number" id="customWidth" placeholder="宽" min="1" max="200" value="52">
+                    <input type="number" id="customHeight" placeholder="高" min="1" max="200" value="52">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>比例模式</label>
+                <select id="ratioMode">
+                    <option value="fit">适应模板（保持比例）</option>
+                    <option value="stretch">拉伸填充</option>
+                    <option value="original">按原图比例自动</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="generateBtn">✨ 生成拼豆图纸</button>
+
+            <div class="section-title" style="margin-top:20px">👁️ 显示选项</div>
+            <div class="toggle-group">
+                <span class="toggle-label">显示网格线</span>
+                <div class="toggle-switch active" id="gridToggle"></div>
+            </div>
+            <div class="toggle-group">
+                <span class="toggle-label">显示颜色编号</span>
+                <div class="toggle-switch" id="codeToggle"></div>
+            </div>
+            <div class="toggle-group">
+                <span class="toggle-label">编辑模式（点击改色）</span>
+                <div class="toggle-switch" id="editToggle"></div>
+            </div>
+
+            <div class="section-title" style="margin-top:20px">💾 导出</div>
+            <button class="btn btn-secondary" id="exportBtn">📥 导出 PNG / PDF 图纸</button>
+            <button class="btn btn-success" id="exportListBtn">📋 导出购买清单</button>
+            <button class="btn btn-secondary" id="exportProjectBtn">💾 保存项目文件</button>
+            <button class="btn btn-secondary" id="importProjectBtn">📂 导入项目文件</button>
+            <input type="file" id="projectFileInput" accept=".json,application/json" style="display:none">
+            <div class="progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
+        </div>
+
+        <!-- 中央画布 -->
+        <div class="center-panel panel">
+            <div class="section-title">🖼️ 图纸预览</div>
+            <div class="canvas-container" id="canvasContainer">
+                <div class="empty-state">
+                    <div class="icon">🎨</div>
+                    <p>请先上传图片并生成图纸</p>
+                </div>
+            </div>
+            <div class="zoom-controls" id="zoomControls" style="display:none">
+                <button class="zoom-btn" id="zoomOut">−</button>
+                <span id="zoomLevel" style="font-size:13px;color:#666;min-width:50px;text-align:center">100%</span>
+                <button class="zoom-btn" id="zoomIn">+</button>
+                <button class="zoom-btn" id="zoomReset">⟲</button>
+            </div>
+        </div>
+
+        <!-- 右侧面板 -->
+        <div class="right-panel panel">
+            <div class="section-title">📊 颜色用量统计</div>
+            <div id="statsContainer">
+                <p style="color:#999;font-size:13px;text-align:center;padding:20px;">暂无数据，请先生成图纸</p>
+            </div>
+
+            <div id="inventoryCompare" class="compare-box hidden"></div>
+
+            <div class="section-title" style="margin-top:20px">📦 我的拼豆库存</div>
+            <div id="inventoryPanel" class="inventory-card">
+                <div class="inventory-empty">登录后可跨设备保存MARD库存，并自动判断当前图纸的豆子是否足够。</div>
+                <button class="btn btn-primary" id="inventoryLoginBtn" style="margin:8px 0 0">登录后使用</button>
+            </div>
+
+            <div class="section-title" style="margin-top:20px">🎨 颜色库</div>
+            <p class="palette-note">当前使用 MARD 国产 5mm 色卡（221 色）。HEX 为屏幕近似值，实物可能因批次、光线和屏幕显示略有差异。</p>
+            <div class="library-grid" id="libraryGrid"></div>
+            <button class="btn btn-secondary" id="manageLibBtn" style="margin-top:10px">⚙️ 管理颜色库</button>
+        </div>
+    </div>
+
+    <!-- 颜色库管理模态框 -->
+    <div class="modal-overlay" id="libModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="libModalTitle">🎨 颜色库管理</span>
+                <button class="modal-close" onclick="closeModal('libModal')">&times;</button>
+            </div>
+            <div class="color-form">
+                <input type="text" id="newColorName" placeholder="颜色名称（如：正红色）">
+                <input type="text" id="newColorCode" placeholder="色号（如：A1）">
+                <input type="color" id="newColorHex" value="#ff0000">
+                <div class="color-preview-box" id="colorPreview" style="background:#ff0000"></div>
+                <button class="btn btn-primary" id="addColorBtn">➕ 添加颜色</button>
+                <button class="btn btn-secondary hidden" id="cancelEditColorBtn">取消编辑</button>
+            </div>
+            <div class="section-title" style="margin-top:20px">现有颜色</div>
+            <div class="color-list" id="colorList"></div>
+        </div>
+    </div>
+
+    <!-- 像素编辑模态框 -->
+    <div class="modal-overlay pixel-editor-modal" id="pixelModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">🖌️ 选择颜色</span>
+                <button class="modal-close" onclick="closeModal('pixelModal')">&times;</button>
+            </div>
+            <div class="current-pixel" id="currentPixelColor"></div>
+            <p style="text-align:center;font-size:12px;color:#999;margin-bottom:15px">点击选择新颜色</p>
+            <div class="color-grid" id="pixelColorGrid"></div>
+        </div>
+    </div>
+
+    <!-- 导出选项模态框 -->
+    <div class="modal-overlay" id="exportModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">📥 导出图纸</span>
+                <button class="modal-close" onclick="closeModal('exportModal')">&times;</button>
+            </div>
+            <div class="export-options">
+                <div class="export-option" id="exportPixel">
+                    <div class="icon">🖼️</div>
+                    <div class="info">
+                        <h4>导出像素图</h4>
+                        <p>高清 PNG，适合查看和分享</p>
+                    </div>
+                </div>
+                <div class="export-option" id="exportPattern">
+                    <div class="icon">📋</div>
+                    <div class="info">
+                        <h4>导出图案清单</h4>
+                        <p>包含颜色编号和用量的文本清单</p>
+                    </div>
+                </div>
+                <div class="export-option" id="exportPdf">
+                    <div class="icon">📄</div>
+                    <div class="info">
+                        <h4>导出 PDF 图纸</h4>
+                        <p>适合打印，包含网格和可读色号</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录注册 -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">👤 账号与云库存</span>
+                <button class="modal-close" onclick="closeModal('authModal')">&times;</button>
+            </div>
+            <div class="auth-tabs" id="authTabs">
+                <button class="auth-tab active" data-view="login">登录</button>
+                <button class="auth-tab" data-view="register">注册</button>
+                <button class="auth-tab" data-view="forgot">忘记密码</button>
+            </div>
+            <form class="cloud-form" id="loginForm">
+                <input type="email" id="loginEmail" placeholder="邮箱" required autocomplete="email">
+                <input type="password" id="loginPassword" placeholder="密码" required autocomplete="current-password">
+                <button class="btn btn-primary" type="submit">登录</button>
+            </form>
+            <form class="cloud-form hidden" id="registerForm">
+                <input type="email" id="registerEmail" placeholder="邮箱" required autocomplete="email">
+                <input type="password" id="registerPassword" placeholder="密码（至少8位）" minlength="8" required autocomplete="new-password">
+                <input type="password" id="registerPassword2" placeholder="再次输入密码" minlength="8" required autocomplete="new-password">
+                <button class="btn btn-primary" type="submit">注册并验证邮箱</button>
+                <button class="btn btn-secondary" type="button" id="resendVerificationBtn">重新发送验证信息</button>
+            </form>
+            <form class="cloud-form hidden" id="forgotForm">
+                <input type="email" id="forgotEmail" placeholder="注册邮箱" required autocomplete="email">
+                <button class="btn btn-primary" type="submit">发送重置链接</button>
+            </form>
+            <form class="cloud-form hidden" id="resetForm">
+                <input type="password" id="resetPassword" placeholder="设置新密码（至少8位）" minlength="8" required autocomplete="new-password">
+                <button class="btn btn-primary" type="submit">确认重置密码</button>
+            </form>
+            <div id="authMessage" class="form-message hidden"></div>
+        </div>
+    </div>
+
+    <!-- 批量入库 -->
+    <div class="modal-overlay" id="batchModal">
+        <div class="modal">
+            <div class="modal-header"><span class="modal-title">📦 批量入库</span><button class="modal-close" onclick="closeModal('batchModal')">&times;</button></div>
+            <form class="cloud-form" id="batchForm">
+                <p style="font-size:12px;color:#777;line-height:1.6">每行填写一个MARD色号和新增数量，例如：<br>A1 1000<br>B5 500</p>
+                <textarea id="batchText" placeholder="A1 1000&#10;A2 500" required></textarea>
+                <input type="text" id="batchNote" placeholder="备注（可选，例如：8月补货）" maxlength="100">
+                <button class="btn btn-primary" type="submit">确认全部入库</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 确认扣除 -->
+    <div class="modal-overlay" id="projectModal">
+        <div class="modal">
+            <div class="modal-header"><span class="modal-title">✅ 确认制作并扣除库存</span><button class="modal-close" onclick="closeModal('projectModal')">&times;</button></div>
+            <form class="cloud-form" id="projectForm">
+                <input type="text" id="projectName" placeholder="作品名称（可选）" maxlength="80">
+                <div class="form-message">确认后会扣除当前图纸所需的豆子，并保存文字作品记录；不会上传或保存图片。</div>
+                <button class="btn btn-primary" type="submit">确认扣除</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 库存流水 -->
+    <div class="modal-overlay" id="historyModal">
+        <div class="modal">
+            <div class="modal-header"><span class="modal-title">🧾 库存与作品记录</span><button class="modal-close" onclick="closeModal('historyModal')">&times;</button></div>
+            <div id="historyList" class="history-list"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    // ==================== 颜色工具函数 ====================
+    function rgbToLab(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        r = r > 0.04045 ? Math.pow((r + 0.055) / 1.055, 2.4) : r / 12.92;
+        g = g > 0.04045 ? Math.pow((g + 0.055) / 1.055, 2.4) : g / 12.92;
+        b = b > 0.04045 ? Math.pow((b + 0.055) / 1.055, 2.4) : b / 12.92;
+        let x = r * 0.4124 + g * 0.3576 + b * 0.1804;
+        let y = r * 0.2126 + g * 0.7152 + b * 0.0722;
+        let z = r * 0.0193 + g * 0.1192 + b * 0.9505;
+        x /= 95.047; y /= 100.0; z /= 108.883;
+        const f = t => t > 0.008856 ? Math.pow(t, 1/3) : 7.787 * t + 16/116;
+        const L = 116 * f(y) - 16;
+        const a = 500 * (f(x) - f(y));
+        const b_ = 200 * (f(y) - f(z));
+        return [L, a, b_];
+    }
+
+    function colorDistance(lab1, lab2) {
+        const dL = lab1[0] - lab2[0];
+        const da = lab1[1] - lab2[1];
+        const db = lab1[2] - lab2[2];
+        return Math.sqrt(dL*dL + da*da + db*db);
+    }
+
+    function hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? [parseInt(result[1],16), parseInt(result[2],16), parseInt(result[3],16)] : [0,0,0];
+    }
+
+    // ==================== 预置颜色库 ====================
+    // MARD 国产 5mm 标准色卡：221 色。HEX 为屏幕参考值，实际珠子会因批次和光线略有差异。
+    const mardColorData = `
+A1|#FAF5CD|浅黄
+A2|#FCFED6|浅黄绿
+A3|#FCFF92|亮黄绿
+A4|#F7EC5C|亮黄
+A5|#F0D83A|黄
+A6|#FDA951|亮橙
+A7|#FA8C4F|亮橙红
+A8|#FBDA4D|亮黄
+A9|#F79D5F|亮橙红
+A10|#F47E38|橙红
+A11|#FEDB99|亮橙
+A12|#FDA276|亮橙红
+A13|#FEC667|亮橙
+A14|#F75842|红
+A15|#FBF65E|亮黄绿
+A16|#FEFF97|亮黄绿
+A17|#FDE173|亮黄
+A18|#FCBF80|亮橙
+A19|#FD7E77|亮红
+A20|#F9D666|亮黄
+A21|#FAE393|亮黄
+A22|#EDF878|亮黄绿
+A23|#E4C8BA|亮橙红
+A24|#F3F6A9|亮黄绿
+A25|#FDF785|亮黄
+A26|#FFC734|橙
+B1|#DFF13B|黄绿
+B2|#64F343|绿
+B3|#A1F586|亮绿
+B4|#5FDF34|绿
+B5|#39E158|绿
+B6|#64E0A4|青绿
+B7|#3EAE7C|青绿
+B8|#1D9B54|深绿
+B9|#2A5037|深绿
+B10|#9AD1BA|亮青绿
+B11|#627032|深草绿
+B12|#1A6E3D|深绿
+B13|#C8E87D|亮草绿
+B14|#ABE84F|草绿
+B15|#305335|深绿
+B16|#C0ED9C|亮草绿
+B17|#9EB33E|草绿
+B18|#E6ED4F|黄绿
+B19|#26B78E|青绿
+B20|#CBECCF|浅绿
+B21|#18616A|深青
+B22|#0A4241|暗青
+B23|#343B1A|暗草绿
+B24|#E8FAA6|亮草绿
+B25|#4E846D|青绿
+B26|#907C35|深黄
+B27|#D0E0AF|亮草绿
+B28|#9EE5BB|亮绿
+B29|#C6DF5F|草绿
+B30|#E3FBB1|浅草绿
+B31|#B4E691|亮绿
+B32|#92AD60|草绿
+C1|#F0FEE4|浅草绿
+C2|#ABF8FE|浅青
+C3|#A2E0F7|亮蓝
+C4|#44CDFB|蓝
+C5|#06AADF|青
+C6|#54A7E9|蓝
+C7|#3977CA|蓝
+C8|#0F52BD|深蓝
+C9|#3349C3|靛蓝
+C10|#3CBCE3|青
+C11|#2ADED3|青
+C12|#1E334E|暗蓝
+C13|#CDE7FE|浅蓝
+C14|#D5FCF7|浅青绿
+C15|#21C5C4|青
+C16|#1858A2|深蓝
+C17|#02D1F3|青
+C18|#213244|暗蓝
+C19|#18869D|深青
+C20|#1A70A9|深蓝
+C21|#BCDDFC|浅蓝
+C22|#6BB1BB|青
+C23|#C8E2FD|浅蓝
+C24|#7EC5F9|亮蓝
+C25|#A9E8E0|亮青绿
+C26|#42ADCF|青
+C27|#D0DEF9|浅蓝
+C28|#BDCEE8|浅蓝
+C29|#364A89|深靛蓝
+D1|#ACB7EF|亮靛蓝
+D2|#868DD3|亮靛蓝
+D3|#3554AF|蓝
+D4|#162D7B|深靛蓝
+D5|#B34EC6|紫
+D6|#B37BDC|亮蓝紫
+D7|#8758A9|蓝紫
+D8|#E3D2FE|浅蓝紫
+D9|#D5B9F4|浅蓝紫
+D10|#301A49|暗蓝紫
+D11|#BEB9E2|亮靛蓝
+D12|#DC99CE|亮紫红
+D13|#B5038D|深紫红
+D14|#862993|深紫
+D15|#2F1F8C|深靛蓝
+D16|#E2E4F0|浅靛蓝
+D17|#C7D3F9|浅靛蓝
+D18|#9A64B8|紫
+D19|#D8C2D9|亮紫
+D20|#9A35AD|紫
+D21|#940595|深紫
+D22|#38389A|靛蓝
+D23|#EADBF8|浅蓝紫
+D24|#768AE1|亮靛蓝
+D25|#4950C2|靛蓝
+D26|#D6C6EB|浅蓝紫
+E1|#F6D4CB|浅橙红
+E2|#FCC1DD|浅玫红
+E3|#F6BDE8|浅紫红
+E4|#E8649E|亮玫红
+E5|#F0569F|玫红
+E6|#EB4172|红
+E7|#C53674|玫红
+E8|#FDDBE9|浅玫红
+E9|#E376C7|亮紫红
+E10|#D13B95|紫红
+E11|#F7DAD4|浅红
+E12|#F693BF|亮玫红
+E13|#B5026A|深玫红
+E14|#FAD4BF|浅橙红
+E15|#F5C9CA|浅红
+E16|#FBF4EC|白
+E17|#F7E3EC|浅玫红
+E18|#F9C8DB|浅玫红
+E19|#F6BBD1|浅玫红
+E20|#D7C6CE|亮玫红
+E21|#C09DA4|亮红
+E22|#B38C9F|玫红
+E23|#937D8A|中灰
+E24|#DEBEE5|浅紫
+F1|#FE9381|亮红
+F2|#F63D4B|红
+F3|#EE4E3E|红
+F4|#FB2A40|红
+F5|#E10328|红
+F6|#913635|深红
+F7|#911932|深红
+F8|#BB0126|深红
+F9|#E0677A|亮红
+F10|#874628|深橙红
+F11|#592323|深红
+F12|#F3536B|红
+F13|#F45C45|红
+F14|#FCADB2|浅红
+F15|#D50527|红
+F16|#F8C0A9|亮橙红
+F17|#E89B7D|亮橙红
+F18|#D07F4A|橙红
+F19|#BE454A|红
+F20|#C69495|亮红
+F21|#F2B8C6|浅红
+F22|#F7C3D0|浅红
+F23|#ED806C|亮红
+F24|#E09DAF|亮红
+F25|#E84854|红
+G1|#FFE4D3|浅橙红
+G2|#FCC6AC|浅橙红
+G3|#F1C4A5|亮橙红
+G4|#DCB387|亮橙
+G5|#E7B34E|橙
+G6|#E3A014|橙
+G7|#985C3A|橙红
+G8|#713D2F|深橙红
+G9|#E4B685|亮橙
+G10|#DA8C42|橙
+G11|#DAC898|亮橙
+G12|#FEC993|亮橙
+G13|#B2714B|橙红
+G14|#8B684C|橙
+G15|#F6F8E3|浅黄绿
+G16|#F2D8C1|浅橙
+G17|#77544E|深红
+G18|#FFE3D5|浅橙红
+G19|#DD7D41|橙红
+G20|#A5452F|红
+G21|#B38561|橙
+H1|#FFFFFF|白
+H2|#FBFBFB|白
+H3|#B4B4B4|银灰
+H4|#878787|中灰
+H5|#464648|深灰
+H6|#2C2C2C|深灰
+H7|#010101|黑
+H8|#E7D6DC|浅玫红
+H9|#EFEDEE|白
+H10|#EBEBEB|浅灰
+H11|#CDCDCD|浅灰
+H12|#FDF6EE|白
+H13|#F4EDF1|浅玫红
+H14|#CED7D4|浅灰
+H15|#9AA6A6|银灰
+H16|#1B1213|暗红
+H17|#F0EEEF|白
+H18|#FCFFF6|白
+H19|#F2EEE5|浅橙
+H20|#96A09F|银灰
+H21|#F8FBE6|浅黄绿
+H22|#CACAD2|浅灰
+H23|#9B9C94|银灰
+M1|#BBC6B6|亮绿
+M2|#909994|银灰
+M3|#697E81|中灰
+M4|#E0D4BC|亮橙
+M5|#D1CCAF|亮黄
+M6|#B0AA86|黄
+M7|#B0A796|橙
+M8|#AE8082|红
+M9|#A68862|橙
+M10|#C4B3BB|亮玫红
+M11|#9D7693|紫红
+M12|#644B51|深红
+M13|#C79266|橙
+M14|#C27563|红
+M15|#747D7A|中灰`.trim().split('\n').map(line => {
+        const [id, hex, name] = line.split('|');
+        return {id, name, hex};
+    });
+    const defaultColors = mardColorData;
+
+    // ==================== 全局状态 ====================
+    const COLOR_STORAGE_KEY = 'mardBeadColorsV1';
+    const PROJECT_STORAGE_KEY = 'mardBeadProjectV1';
+    let savedColors = null;
+    try { savedColors = JSON.parse(localStorage.getItem(COLOR_STORAGE_KEY)); } catch (e) { savedColors = null; }
+    let colorLibrary = Array.isArray(savedColors) && savedColors.length ? savedColors : JSON.parse(JSON.stringify(defaultColors));
+    let originalImage = null;
+    let originalImageData = null;
+    let pixelData = []; // 二维数组，存储颜色ID
+    let gridWidth = 52, gridHeight = 52;
+    let zoom = 15; // 每个像素显示大小
+    let showGrid = true;
+    let showCode = false;
+    let editMode = false;
+    let selectedPixel = null; // {x, y}
+    let colorLabs = {}; // 缓存Lab值
+    let editingColorIndex = null;
+
+    // ==================== DOM 元素 ====================
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const canvasContainer = document.getElementById('canvasContainer');
+    const templateTags = document.getElementById('templateTags');
+    const customSizeGroup = document.getElementById('customSizeGroup');
+    const customWidth = document.getElementById('customWidth');
+    const customHeight = document.getElementById('customHeight');
+    const generateBtn = document.getElementById('generateBtn');
+    const gridToggle = document.getElementById('gridToggle');
+    const codeToggle = document.getElementById('codeToggle');
+    const editToggle = document.getElementById('editToggle');
+    const zoomControls = document.getElementById('zoomControls');
+    const statsContainer = document.getElementById('statsContainer');
+    const libraryGrid = document.getElementById('libraryGrid');
+    const manageLibBtn = document.getElementById('manageLibBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportListBtn = document.getElementById('exportListBtn');
+    const exportProjectBtn = document.getElementById('exportProjectBtn');
+    const importProjectBtn = document.getElementById('importProjectBtn');
+    const projectFileInput = document.getElementById('projectFileInput');
+    const toast = document.getElementById('toast');
+
+    // ==================== 初始化 ====================
+    function init() {
+        renderLibraryGrid();
+        updateColorLabs();
+        restoreAutoSavedProject();
+        initCloudFeatures();
+    }
+
+    function updateColorLabs() {
+        colorLabs = {};
+        colorLibrary.forEach(c => {
+            const rgb = hexToRgb(c.hex);
+            colorLabs[c.id] = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        });
+    }
+
+    function renderLibraryGrid() {
+        libraryGrid.innerHTML = '';
+        colorLibrary.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'library-color';
+            div.style.backgroundColor = c.hex;
+            div.innerHTML = `<div class="tooltip">${c.name} ${c.id}</div>`;
+            libraryGrid.appendChild(div);
+        });
+    }
+
+    function getProjectState(includeImage = true) {
+        return {
+            version: 1,
+            brand: 'MARD',
+            colors: colorLibrary,
+            gridWidth,
+            gridHeight,
+            pixelData,
+            zoom,
+            showGrid,
+            showCode,
+            editMode,
+            originalImageData: includeImage ? originalImageData : null,
+            savedAt: new Date().toISOString()
+        };
+    }
+
+    function saveAutoSavedProject() {
+        try {
+            localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(getProjectState(true)));
+        } catch (e) {
+            // 原图过大时仍保存图纸和颜色，不让保存功能失效。
+            try { localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(getProjectState(false))); } catch (ignored) {}
+        }
+    }
+
+    function isValidProjectData(data) {
+        return data && Array.isArray(data.colors) && data.colors.length > 0 &&
+            Array.isArray(data.pixelData) && Number.isInteger(data.gridWidth) && Number.isInteger(data.gridHeight) &&
+            data.gridWidth > 0 && data.gridHeight > 0;
+    }
+
+    function applyProjectState(data, silent = false) {
+        if (!isValidProjectData(data)) throw new Error('项目文件格式不正确');
+        const validColors = data.colors.filter(c => c && c.id && c.name && /^#[0-9a-f]{6}$/i.test(c.hex));
+        if (!validColors.length) throw new Error('项目文件没有有效颜色');
+        colorLibrary = validColors;
+        gridWidth = data.gridWidth;
+        gridHeight = data.gridHeight;
+        pixelData = data.pixelData.slice(0, gridHeight).map(row => Array.isArray(row) ? row.slice(0, gridWidth) : []);
+        while (pixelData.length < gridHeight) pixelData.push([]);
+        pixelData = pixelData.map(row => {
+            while (row.length < gridWidth) row.push(null);
+            return row;
+        });
+        zoom = Number.isFinite(data.zoom) ? Math.min(40, Math.max(6, data.zoom)) : 15;
+        showGrid = data.showGrid !== false;
+        showCode = data.showCode === true;
+        editMode = data.editMode === true;
+        originalImageData = data.originalImageData || null;
+        updateColorLabs();
+        renderLibraryGrid();
+        gridToggle.classList.toggle('active', showGrid);
+        codeToggle.classList.toggle('active', showCode);
+        editToggle.classList.toggle('active', editMode);
+        if (pixelData.some(row => row.some(Boolean))) {
+            renderCanvas();
+            updateStats();
+            zoomControls.style.display = 'flex';
+        }
+        if (originalImageData) {
+            const img = new Image();
+            img.onload = () => { originalImage = img; };
+            img.src = originalImageData;
+        } else {
+            originalImage = null;
+        }
+        saveColors();
+        if (!silent) showToast('项目已导入');
+    }
+
+    function restoreAutoSavedProject() {
+        try {
+            const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+            if (!raw) return;
+            const data = JSON.parse(raw);
+            if (isValidProjectData(data)) applyProjectState(data, true);
+        } catch (e) {
+            localStorage.removeItem(PROJECT_STORAGE_KEY);
+        }
+    }
+
+    // ==================== 上传图片 ====================
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) { showToast('请上传图片文件'); return; }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            originalImageData = e.target.result;
+            const img = new Image();
+            img.onload = () => { originalImage = img; showToast('图片上传成功，点击生成图纸'); };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // ==================== 模板选择 ====================
+    templateTags.addEventListener('click', (e) => {
+        if (!e.target.classList.contains('template-tag')) return;
+        document.querySelectorAll('.template-tag').forEach(t => t.classList.remove('active'));
+        e.target.classList.add('active');
+        const w = parseInt(e.target.dataset.w);
+        const h = parseInt(e.target.dataset.h);
+        if (w === 0) {
+            customSizeGroup.style.display = 'block';
+        } else {
+            customSizeGroup.style.display = 'none';
+            gridWidth = w; gridHeight = h;
+        }
+    });
+
+    // ==================== 生成图纸 ====================
+    generateBtn.addEventListener('click', () => {
+        if (!originalImage) { showToast('请先上传图片'); return; }
+        const activeTag = document.querySelector('.template-tag.active');
+        if (activeTag.dataset.w === '0') {
+            gridWidth = parseInt(customWidth.value) || 52;
+            gridHeight = parseInt(customHeight.value) || 52;
+        }
+        generatePixelArt();
+    });
+
+    function generatePixelArt() {
+        const ratioMode = document.getElementById('ratioMode').value;
+        let targetW = gridWidth, targetH = gridHeight;
+
+        if (ratioMode === 'original') {
+            const imgRatio = originalImage.height / originalImage.width;
+            if (imgRatio > 1) { targetW = Math.round(gridHeight / imgRatio); targetH = gridHeight; }
+            else { targetW = gridWidth; targetH = Math.round(gridWidth * imgRatio); }
+        } else if (ratioMode === 'fit') {
+            const imgRatio = originalImage.height / originalImage.width;
+            const gridRatio = gridHeight / gridWidth;
+            if (imgRatio > gridRatio) { targetW = Math.round(gridHeight / imgRatio); targetH = gridHeight; }
+            else { targetW = gridWidth; targetH = Math.round(gridWidth * imgRatio); }
+        }
+
+        // 创建离屏canvas进行像素化
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = targetW; offCanvas.height = targetH;
+        const offCtx = offCanvas.getContext('2d');
+        offCtx.drawImage(originalImage, 0, 0, targetW, targetH);
+        const imgData = offCtx.getImageData(0, 0, targetW, targetH).data;
+
+        // 匹配颜色
+        pixelData = [];
+        for (let y = 0; y < targetH; y++) {
+            const row = [];
+            for (let x = 0; x < targetW; x++) {
+                const idx = (y * targetW + x) * 4;
+                const r = imgData[idx], g = imgData[idx+1], b = imgData[idx+2], a = imgData[idx+3];
+                if (a < 128) { row.push(null); continue; }
+                const lab = rgbToLab(r, g, b);
+                let bestId = colorLibrary[0].id, bestDist = Infinity;
+                for (const c of colorLibrary) {
+                    const dist = colorDistance(lab, colorLabs[c.id]);
+                    if (dist < bestDist) { bestDist = dist; bestId = c.id; }
+                }
+                row.push(bestId);
+            }
+            pixelData.push(row);
+        }
+
+        gridWidth = targetW; gridHeight = targetH;
+        renderCanvas();
+        updateStats();
+        zoomControls.style.display = 'flex';
+        saveAutoSavedProject();
+        showToast(`图纸生成完成！${targetW}×${targetH} 像素`);
+    }
+
+    // ==================== 渲染画布 ====================
+    let pixelCanvas = null;
+    function renderCanvas() {
+        if (pixelCanvas) pixelCanvas.remove();
+        pixelCanvas = document.createElement('canvas');
+        pixelCanvas.id = 'pixelCanvas';
+        pixelCanvas.width = gridWidth * zoom;
+        pixelCanvas.height = gridHeight * zoom;
+        pixelCanvas.style.maxWidth = '100%';
+        canvasContainer.innerHTML = '';
+        canvasContainer.classList.add('has-image');
+        canvasContainer.appendChild(pixelCanvas);
+
+        drawPixels();
+
+        pixelCanvas.addEventListener('click', handleCanvasClick);
+    }
+
+    function drawPixels() {
+        if (!pixelCanvas) return;
+        const ctx = pixelCanvas.getContext('2d');
+        ctx.clearRect(0, 0, pixelCanvas.width, pixelCanvas.height);
+
+        // 绘制像素
+        for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+                const colorId = pixelData[y]?.[x];
+                if (!colorId) {
+                    ctx.fillStyle = '#f0f0f0';
+                    ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+                    // 画斜线表示透明
+                    ctx.strokeStyle = '#ddd';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(x*zoom, y*zoom); ctx.lineTo((x+1)*zoom, (y+1)*zoom);
+                    ctx.stroke();
+                    continue;
+                }
+                const color = colorLibrary.find(c => c.id === colorId);
+                ctx.fillStyle = color ? color.hex : '#ccc';
+                ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+            }
+        }
+
+        // 网格线
+        if (showGrid && zoom >= 8) {
+            ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+            ctx.lineWidth = 0.5;
+            for (let x = 0; x <= gridWidth; x++) {
+                ctx.beginPath(); ctx.moveTo(x * zoom, 0); ctx.lineTo(x * zoom, gridHeight * zoom); ctx.stroke();
+            }
+            for (let y = 0; y <= gridHeight; y++) {
+                ctx.beginPath(); ctx.moveTo(0, y * zoom); ctx.lineTo(gridWidth * zoom, y * zoom); ctx.stroke();
+            }
+        }
+
+        // 颜色编号
+        if (showCode && zoom >= 16) {
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.font = `${Math.max(8, zoom/3)}px monospace`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (let y = 0; y < gridHeight; y++) {
+                for (let x = 0; x < gridWidth; x++) {
+                    const colorId = pixelData[y]?.[x];
+                    if (colorId) {
+                        const cx = x * zoom + zoom / 2;
+                        const cy = y * zoom + zoom / 2;
+                        ctx.fillText(colorId, cx, cy);
+                    }
+                }
+            }
+        }
+    }
+
+    // ==================== 画布点击 ====================
+    function handleCanvasClick(e) {
+        if (!editMode) return;
+        const rect = pixelCanvas.getBoundingClientRect();
+        const scaleX = pixelCanvas.width / rect.width;
+        const scaleY = pixelCanvas.height / rect.height;
+        const x = Math.floor(((e.clientX - rect.left) * scaleX) / zoom);
+        const y = Math.floor(((e.clientY - rect.top) * scaleY) / zoom);
+        if (x < 0 || x >= gridWidth || y < 0 || y >= gridHeight) return;
+        selectedPixel = {x, y};
+        openPixelEditor(x, y);
+    }
+
+    // ==================== 像素编辑器 ====================
+    function openPixelEditor(x, y) {
+        const currentId = pixelData[y][x];
+        const currentColor = colorLibrary.find(c => c.id === currentId);
+        document.getElementById('currentPixelColor').style.backgroundColor = currentColor ? currentColor.hex : '#ccc';
+
+        const grid = document.getElementById('pixelColorGrid');
+        grid.innerHTML = '';
+        colorLibrary.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'color-option' + (c.id === currentId ? ' selected' : '');
+            div.style.backgroundColor = c.hex;
+            div.title = `${c.name} ${c.id}`;
+            div.addEventListener('click', () => {
+                pixelData[y][x] = c.id;
+                drawPixels();
+                updateStats();
+                saveAutoSavedProject();
+                closeModal('pixelModal');
+                showToast(`已改为 ${c.name}`);
+            });
+            grid.appendChild(div);
+        });
+        openModal('pixelModal');
+    }
+
+    // ==================== 统计面板 ====================
+    function updateStats() {
+        const counts = {};
+        let total = 0;
+        for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+                const id = pixelData[y]?.[x];
+                if (id) { counts[id] = (counts[id] || 0) + 1; total++; }
+            }
+        }
+
+        // 按数量排序
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+        if (sorted.length === 0) {
+            statsContainer.innerHTML = '<p style="color:#999;font-size:13px;text-align:center;padding:20px;">暂无数据</p>';
+            updateInventoryComparison();
+            return;
+        }
+
+        let html = `<table class="stats-table">
+            <tr><th>颜色</th><th>色号</th><th>名称</th><th>用量</th></tr>`;
+        for (const [id, count] of sorted) {
+            const color = colorLibrary.find(c => c.id === id);
+            if (!color) continue;
+            html += `<tr>
+                <td><span class="color-swatch" style="background:${color.hex}"></span></td>
+                <td class="color-code">${id}</td>
+                <td class="color-name">${color.name}</td>
+                <td class="color-count">${count}</td>
+            </tr>`;
+        }
+        html += `<tr class="total-row"><td colspan="3" style="text-align:right">总计</td><td class="color-count">${total}</td></tr>`;
+        html += '</table>';
+        statsContainer.innerHTML = html;
+        updateInventoryComparison();
+    }
+
+    // ==================== 开关控制 ====================
+    gridToggle.addEventListener('click', () => {
+        showGrid = !showGrid;
+        gridToggle.classList.toggle('active');
+        drawPixels();
+        saveAutoSavedProject();
+    });
+    codeToggle.addEventListener('click', () => {
+        showCode = !showCode;
+        codeToggle.classList.toggle('active');
+        drawPixels();
+        saveAutoSavedProject();
+    });
+    editToggle.addEventListener('click', () => {
+        editMode = !editMode;
+        editToggle.classList.toggle('active');
+        if (pixelCanvas) pixelCanvas.classList.toggle('editing', editMode);
+        saveAutoSavedProject();
+        showToast(editMode ? '编辑模式已开启，点击像素可改色' : '编辑模式已关闭');
+    });
+
+    // ==================== 缩放控制 ====================
+    document.getElementById('zoomIn').addEventListener('click', () => { zoom = Math.min(zoom + 3, 40); updateZoom(); });
+    document.getElementById('zoomOut').addEventListener('click', () => { zoom = Math.max(zoom - 3, 6); updateZoom(); });
+    document.getElementById('zoomReset').addEventListener('click', () => { zoom = 15; updateZoom(); });
+    function updateZoom() {
+        document.getElementById('zoomLevel').textContent = Math.round((zoom/15)*100) + '%';
+        renderCanvas();
+        saveAutoSavedProject();
+    }
+
+    // ==================== 颜色库管理 ====================
+    manageLibBtn.addEventListener('click', () => {
+        resetColorForm();
+        renderColorList();
+        openModal('libModal');
+    });
+
+    document.getElementById('newColorHex').addEventListener('input', (e) => {
+        document.getElementById('colorPreview').style.backgroundColor = e.target.value;
+    });
+
+    document.getElementById('addColorBtn').addEventListener('click', () => {
+        const name = document.getElementById('newColorName').value.trim();
+        const code = document.getElementById('newColorCode').value.trim();
+        const hex = document.getElementById('newColorHex').value;
+        if (!name || !code) { showToast('请填写颜色名称和色号'); return; }
+        const duplicate = colorLibrary.findIndex((c, idx) => c.id.toLowerCase() === code.toLowerCase() && idx !== editingColorIndex);
+        if (duplicate !== -1) { showToast('色号已存在'); return; }
+        if (editingColorIndex === null) {
+            colorLibrary.push({id: code, name, hex});
+        } else {
+            const oldId = colorLibrary[editingColorIndex].id;
+            colorLibrary[editingColorIndex] = {id: code, name, hex};
+            if (oldId !== code) {
+                pixelData = pixelData.map(row => row.map(id => id === oldId ? code : id));
+            }
+        }
+        saveColors();
+        updateColorLabs();
+        renderLibraryGrid();
+        renderColorList();
+        if (pixelCanvas) { drawPixels(); updateStats(); }
+        saveAutoSavedProject();
+        const wasEditing = editingColorIndex !== null;
+        resetColorForm();
+        showToast(wasEditing ? '颜色已更新' : '颜色添加成功');
+    });
+
+    document.getElementById('cancelEditColorBtn').addEventListener('click', resetColorForm);
+
+    function resetColorForm() {
+        editingColorIndex = null;
+        document.getElementById('newColorName').value = '';
+        document.getElementById('newColorCode').value = '';
+        document.getElementById('newColorHex').value = '#ff0000';
+        document.getElementById('colorPreview').style.backgroundColor = '#ff0000';
+        document.getElementById('libModalTitle').textContent = '🎨 颜色库管理';
+        document.getElementById('addColorBtn').textContent = '➕ 添加颜色';
+        document.getElementById('cancelEditColorBtn').classList.add('hidden');
+    }
+
+    window.editColor = function(idx) {
+        const color = colorLibrary[idx];
+        if (!color) return;
+        editingColorIndex = idx;
+        document.getElementById('newColorName').value = color.name;
+        document.getElementById('newColorCode').value = color.id;
+        document.getElementById('newColorHex').value = color.hex;
+        document.getElementById('colorPreview').style.backgroundColor = color.hex;
+        document.getElementById('libModalTitle').textContent = `✏️ 编辑颜色 ${color.id}`;
+        document.getElementById('addColorBtn').textContent = '✅ 保存修改';
+        document.getElementById('cancelEditColorBtn').classList.remove('hidden');
+        document.getElementById('newColorName').focus();
+    };
+
+    function renderColorList() {
+        const list = document.getElementById('colorList');
+        list.innerHTML = '';
+        colorLibrary.forEach((c, idx) => {
+            const isDefault = defaultColors.some(dc => dc.id === c.id);
+            const isUsed = pixelData.some(row => row.includes(c.id));
+            const item = document.createElement('div');
+            item.className = 'color-list-item';
+            item.innerHTML = `
+                <span class="swatch" style="background:${c.hex}"></span>
+                <div class="info">
+                    <div class="name">${c.name}</div>
+                    <div class="code">${c.id} · ${c.hex}</div>
+                </div>
+                <div class="actions">
+                    <button onclick="editColor(${idx})" title="编辑">✏️</button>
+                    ${isDefault ? '' : `<button onclick="deleteColor(${idx})" title="${isUsed ? '图纸正在使用，不能删除' : '删除'}" ${isUsed ? 'disabled' : ''}>🗑️</button>`}
+                </div>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    window.deleteColor = function(idx) {
+        const color = colorLibrary[idx];
+        if (!color) return;
+        if (pixelData.some(row => row.includes(color.id))) {
+            showToast('该颜色正在图纸中使用，不能删除');
+            return;
+        }
+        if (confirm('确定删除这个颜色吗？')) {
+            colorLibrary.splice(idx, 1);
+            saveColors();
+            updateColorLabs();
+            renderLibraryGrid();
+            renderColorList();
+            saveAutoSavedProject();
+            showToast('颜色已删除');
+        }
+    };
+
+    function saveColors() {
+        localStorage.setItem(COLOR_STORAGE_KEY, JSON.stringify(colorLibrary));
+    }
+
+    // ==================== 导出功能 ====================
+    exportBtn.addEventListener('click', () => {
+        if (!pixelCanvas) { showToast('请先生成图纸'); return; }
+        openModal('exportModal');
+    });
+
+    document.getElementById('exportPixel').addEventListener('click', () => {
+        closeModal('exportModal');
+        exportPNG();
+    });
+
+    document.getElementById('exportPattern').addEventListener('click', () => {
+        closeModal('exportModal');
+        exportTextList();
+    });
+
+    document.getElementById('exportPdf').addEventListener('click', () => {
+        closeModal('exportModal');
+        exportPDF();
+    });
+
+    exportListBtn.addEventListener('click', () => {
+        if (!pixelCanvas) { showToast('请先生成图纸'); return; }
+        exportTextList();
+    });
+
+    exportProjectBtn.addEventListener('click', () => {
+        if (!pixelCanvas) { showToast('请先生成图纸'); return; }
+        const json = JSON.stringify(getProjectState(true), null, 2);
+        downloadBlob(json, `MARD拼豆项目_${gridWidth}x${gridHeight}.json`, 'application/json;charset=utf-8');
+        showToast('项目文件已保存，可在其他电脑导入');
+    });
+
+    importProjectBtn.addEventListener('click', () => projectFileInput.click());
+    projectFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                applyProjectState(JSON.parse(reader.result));
+                saveAutoSavedProject();
+            } catch (err) {
+                showToast(`导入失败：${err.message}`);
+            }
+            projectFileInput.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+    });
+
+    function downloadBlob(data, filename, type) {
+        const blob = data instanceof Blob ? data : new Blob([data], {type});
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function exportPNG() {
+        const exportZoom = Math.max(20, zoom);
+        const canvas = document.createElement('canvas');
+        canvas.width = gridWidth * exportZoom;
+        canvas.height = gridHeight * exportZoom;
+        const ctx = canvas.getContext('2d');
+
+        // 背景
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 像素
+        for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+                const colorId = pixelData[y]?.[x];
+                if (!colorId) continue;
+                const color = colorLibrary.find(c => c.id === colorId);
+                ctx.fillStyle = color ? color.hex : '#ccc';
+                ctx.fillRect(x * exportZoom, y * exportZoom, exportZoom, exportZoom);
+            }
+        }
+
+        // 网格线
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= gridWidth; x++) {
+            ctx.beginPath(); ctx.moveTo(x * exportZoom, 0); ctx.lineTo(x * exportZoom, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y <= gridHeight; y++) {
+            ctx.beginPath(); ctx.moveTo(0, y * exportZoom); ctx.lineTo(canvas.width, y * exportZoom); ctx.stroke();
+        }
+
+        // 色号
+        if (exportZoom >= 16) {
+            ctx.fillStyle = 'rgba(0,0,0,0.8)';
+            ctx.font = `${Math.max(10, exportZoom/3)}px monospace`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (let y = 0; y < gridHeight; y++) {
+                for (let x = 0; x < gridWidth; x++) {
+                    const colorId = pixelData[y]?.[x];
+                    if (colorId) {
+                        ctx.fillText(colorId, x * exportZoom + exportZoom/2, y * exportZoom + exportZoom/2);
+                    }
+                }
+            }
+        }
+
+        const link = document.createElement('a');
+        link.download = `拼豆图纸_${gridWidth}x${gridHeight}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('图纸已导出');
+    }
+
+    function pdfEscape(value) {
+        return String(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+    }
+
+    function pdfNumber(value) {
+        return Number(value.toFixed(2)).toString();
+    }
+
+    function exportPDF() {
+        if (!pixelCanvas) { showToast('请先生成图纸'); return; }
+        const landscape = gridWidth > gridHeight;
+        const pageW = landscape ? 842 : 595;
+        const pageH = landscape ? 595 : 842;
+        const margin = 36;
+        const headerSpace = 42;
+        const footerSpace = 24;
+        const cell = Math.min((pageW - margin * 2) / gridWidth, (pageH - headerSpace - footerSpace) / gridHeight);
+        const patternW = cell * gridWidth;
+        const patternH = cell * gridHeight;
+        const startX = (pageW - patternW) / 2;
+        const startY = footerSpace + (pageH - headerSpace - footerSpace - patternH) / 2;
+        const commands = [];
+
+        commands.push('0 0 0 rg');
+        commands.push(`BT /F1 14 Tf ${pdfNumber(margin)} ${pdfNumber(pageH - 25)} Td (MARD Bead Pattern) Tj ET`);
+        commands.push(`BT /F1 8 Tf ${pdfNumber(margin)} ${pdfNumber(pageH - 38)} Td (Grid ${gridWidth} x ${gridHeight}  |  5mm  |  Labels: MARD codes) Tj ET`);
+
+        for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+                const colorId = pixelData[y]?.[x];
+                if (!colorId) continue;
+                const color = colorLibrary.find(c => c.id === colorId);
+                if (!color) continue;
+                const rgb = hexToRgb(color.hex).map(v => v / 255);
+                const px = startX + x * cell;
+                const py = startY + (gridHeight - 1 - y) * cell;
+                commands.push(`${pdfNumber(rgb[0])} ${pdfNumber(rgb[1])} ${pdfNumber(rgb[2])} rg ${pdfNumber(px)} ${pdfNumber(py)} ${pdfNumber(cell + 0.02)} ${pdfNumber(cell + 0.02)} re f`);
+            }
+        }
+
+        commands.push('0 0 0 RG 0.35 w');
+        for (let x = 0; x <= gridWidth; x++) {
+            const px = startX + x * cell;
+            commands.push(`${pdfNumber(px)} ${pdfNumber(startY)} m ${pdfNumber(px)} ${pdfNumber(startY + patternH)} l S`);
+        }
+        for (let y = 0; y <= gridHeight; y++) {
+            const py = startY + y * cell;
+            commands.push(`${pdfNumber(startX)} ${pdfNumber(py)} m ${pdfNumber(startX + patternW)} ${pdfNumber(py)} l S`);
+        }
+
+        if (cell >= 9) {
+            const fontSize = Math.max(3.5, Math.min(7, cell * 0.28));
+            for (let y = 0; y < gridHeight; y++) {
+                for (let x = 0; x < gridWidth; x++) {
+                    const colorId = pixelData[y]?.[x];
+                    if (!colorId) continue;
+                    const color = colorLibrary.find(c => c.id === colorId);
+                    if (!color) continue;
+                    const rgb = hexToRgb(color.hex);
+                    const luminance = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+                    const textColor = luminance < 0.52 ? '1 1 1' : '0 0 0';
+                    const labelWidth = colorId.length * fontSize * 0.58;
+                    const tx = startX + x * cell + (cell - labelWidth) / 2;
+                    const ty = startY + (gridHeight - 1 - y) * cell + (cell - fontSize) / 2;
+                    commands.push(`${textColor} rg BT /F1 ${pdfNumber(fontSize)} Tf ${pdfNumber(tx)} ${pdfNumber(ty)} Td (${pdfEscape(colorId)}) Tj ET`);
+                }
+            }
+        }
+        commands.push(`0 0 0 rg BT /F1 7 Tf ${pdfNumber(margin)} 12 Td (HEX values are screen approximations; physical beads may vary by batch.) Tj ET`);
+
+        const content = commands.join('\n');
+        const objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
+            `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+        ];
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        objects.forEach((object, index) => {
+            offsets.push(pdf.length);
+            pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+        });
+        const xref = pdf.length;
+        pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+        for (let i = 1; i < offsets.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+        pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+        downloadBlob(pdf, `MARD拼豆图纸_${gridWidth}x${gridHeight}.pdf`, 'application/pdf');
+        showToast('PDF 图纸已导出');
+    }
+
+    function exportTextList() {
+        const counts = {};
+        for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+                const id = pixelData[y]?.[x];
+                if (id) counts[id] = (counts[id] || 0) + 1;
+            }
+        }
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        let text = `🎨 拼豆图纸购买清单\n`;
+        text += `==================\n`;
+        text += `图纸尺寸: ${gridWidth} × ${gridHeight} = ${gridWidth * gridHeight} 格\n\n`;
+        text += `颜色用量统计:\n`;
+        text += `------------------\n`;
+        let total = 0;
+        for (const [id, count] of sorted) {
+            const color = colorLibrary.find(c => c.id === id);
+            if (!color) continue;
+            text += `[${id}] ${color.name}: ${count} 颗\n`;
+            total += count;
+        }
+        text += `------------------\n`;
+        text += `总计: ${total} 颗\n`;
+        text += `\n💡 建议多买 10% 备用\n`;
+        text += `预估备用量: ${Math.ceil(total * 0.1)} 颗\n`;
+
+        const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+        const link = document.createElement('a');
+        link.download = `拼豆购买清单_${gridWidth}x${gridHeight}.txt`;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        showToast('购买清单已导出');
+    }
+
+    // ==================== 账号与云库存 ====================
+    let cloudUser = null;
+    let cloudInventory = new Map();
+    let cloudHistory = [];
+    let resetToken = '';
+    const mardInventoryCodes = new Set(defaultColors.map(color => color.id));
+
+    async function initCloudFeatures() {
+        bindCloudEvents();
+        const params = new URLSearchParams(location.search);
+        resetToken = params.get('reset_token') || '';
+        if (resetToken) {
+            openModal('authModal');
+            showAuthView('reset');
+        } else if (params.get('verified') === 'success') {
+            showToast('邮箱验证成功，请登录');
+            openModal('authModal');
+            showAuthView('login');
+            history.replaceState({}, '', location.pathname);
+        } else if (params.get('verified') === 'invalid') {
+            openModal('authModal');
+            setAuthMessage('验证链接无效或已经过期，请重新注册或重新发送验证邮件。', true);
+            history.replaceState({}, '', location.pathname);
+        }
+        try {
+            const data = await api('/api/auth/me');
+            cloudUser = data.user;
+            if (cloudUser) await refreshCloudData();
+        } catch (error) {
+            console.warn(error);
+        }
+        renderAccountState();
+    }
+
+    function bindCloudEvents() {
+        document.getElementById('accountBtn').addEventListener('click', () => {
+            if (cloudUser) document.getElementById('inventoryPanel').scrollIntoView({behavior:'smooth'});
+            else { showAuthView('login'); openModal('authModal'); }
+        });
+        document.getElementById('inventoryLoginBtn').addEventListener('click', () => { showAuthView('login'); openModal('authModal'); });
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await api('/api/auth/logout', {method:'POST', body:{}});
+            cloudUser = null; cloudInventory = new Map(); cloudHistory = [];
+            renderAccountState(); updateInventoryComparison(); showToast('已退出登录');
+        });
+        document.getElementById('authTabs').addEventListener('click', event => {
+            const button = event.target.closest('[data-view]');
+            if (button) showAuthView(button.dataset.view);
+        });
+        document.getElementById('loginForm').addEventListener('submit', loginCloudAccount);
+        document.getElementById('registerForm').addEventListener('submit', registerCloudAccount);
+        document.getElementById('resendVerificationBtn').addEventListener('click', resendCloudVerification);
+        document.getElementById('forgotForm').addEventListener('submit', forgotCloudPassword);
+        document.getElementById('resetForm').addEventListener('submit', resetCloudPassword);
+        document.getElementById('batchForm').addEventListener('submit', submitBatchStock);
+        document.getElementById('projectForm').addEventListener('submit', submitProjectDeduction);
+    }
+
+    async function api(path, options = {}) {
+        const init = { credentials:'same-origin', method: options.method || 'GET', headers:{} };
+        if (options.body !== undefined) {
+            init.headers['content-type'] = 'application/json';
+            init.body = JSON.stringify(options.body);
+        }
+        const response = await fetch(path, init);
+        let data = {};
+        try { data = await response.json(); } catch (ignored) {}
+        if (!response.ok) {
+            const error = new Error(data.error || `请求失败（${response.status}）`);
+            error.status = response.status; error.details = data.details;
+            throw error;
+        }
+        return data;
+    }
+
+    function showAuthView(view) {
+        ['login','register','forgot','reset'].forEach(name => {
+            document.getElementById(`${name}Form`).classList.toggle('hidden', name !== view);
+        });
+        document.querySelectorAll('.auth-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.view === view));
+        document.getElementById('authTabs').classList.toggle('hidden', view === 'reset');
+        setAuthMessage('');
+    }
+
+    function setAuthMessage(message, isError = false, link = '') {
+        const box = document.getElementById('authMessage');
+        if (!message) { box.classList.add('hidden'); box.textContent = ''; return; }
+        box.classList.remove('hidden');
+        box.style.color = isError ? '#cf1322' : '#389e0d';
+        box.innerHTML = escapeUi(message) + (link ? `<br><a href="${escapeAttribute(link)}" target="_self">点击这里继续测试</a>` : '');
+    }
+
+    async function loginCloudAccount(event) {
+        event.preventDefault();
+        setAuthMessage('正在登录……');
+        try {
+            const data = await api('/api/auth/login', {method:'POST', body:{
+                email: document.getElementById('loginEmail').value,
+                password: document.getElementById('loginPassword').value,
+            }});
+            cloudUser = data.user;
+            await refreshCloudData();
+            renderAccountState(); closeModal('authModal'); showToast('登录成功，库存已同步');
+        } catch (error) { setAuthMessage(error.message, true); }
+    }
+
+    async function registerCloudAccount(event) {
+        event.preventDefault();
+        const password = document.getElementById('registerPassword').value;
+        if (password !== document.getElementById('registerPassword2').value) return setAuthMessage('两次输入的密码不一致', true);
+        setAuthMessage('正在创建账号……');
+        try {
+            const data = await api('/api/auth/register', {method:'POST', body:{ email:document.getElementById('registerEmail').value, password }});
+            setAuthMessage(data.message, false, data.testVerificationUrl || '');
+        } catch (error) { setAuthMessage(error.message, true); }
+    }
+
+    async function forgotCloudPassword(event) {
+        event.preventDefault();
+        setAuthMessage('正在生成重置链接……');
+        try {
+            const data = await api('/api/auth/forgot-password', {method:'POST', body:{email:document.getElementById('forgotEmail').value}});
+            setAuthMessage(data.message, false, data.testResetUrl || '');
+        } catch (error) { setAuthMessage(error.message, true); }
+    }
+
+    async function resendCloudVerification() {
+        const email = document.getElementById('registerEmail').value;
+        if (!email) return setAuthMessage('请先填写注册邮箱', true);
+        try {
+            const data = await api('/api/auth/resend-verification', {method:'POST', body:{email}});
+            setAuthMessage(data.message, false, data.testVerificationUrl || '');
+        } catch (error) { setAuthMessage(error.message, true); }
+    }
+
+    async function resetCloudPassword(event) {
+        event.preventDefault();
+        try {
+            const data = await api('/api/auth/reset-password', {method:'POST', body:{token:resetToken,password:document.getElementById('resetPassword').value}});
+            history.replaceState({}, '', location.pathname);
+            resetToken = '';
+            showAuthView('login');
+            setAuthMessage(data.message);
+        } catch (error) { setAuthMessage(error.message, true); }
+    }
+
+    async function refreshCloudData() {
+        if (!cloudUser) return;
+        const [inventory, historyData] = await Promise.all([api('/api/inventory'), api('/api/history?limit=30')]);
+        cloudInventory = new Map((inventory.items || []).map(item => [item.color_code, Number(item.quantity)]));
+        cloudHistory = historyData.transactions || [];
+        renderInventoryPanel();
+        updateInventoryComparison();
+    }
+
+    function renderAccountState() {
+        const label = document.getElementById('accountLabel');
+        const loginButton = document.getElementById('accountBtn');
+        const logoutButton = document.getElementById('logoutBtn');
+        if (cloudUser) {
+            label.textContent = cloudUser.email;
+            loginButton.textContent = '我的库存';
+            logoutButton.classList.remove('hidden');
+            renderInventoryPanel();
+        } else {
+            label.textContent = '游客模式';
+            loginButton.textContent = '登录 / 注册';
+            logoutButton.classList.add('hidden');
+            document.getElementById('inventoryPanel').innerHTML = `<div class="inventory-empty">登录后可跨设备保存MARD库存，并自动判断当前图纸的豆子是否足够。</div><button class="btn btn-primary" id="inventoryLoginBtn2" style="margin:8px 0 0">登录后使用</button>`;
+            document.getElementById('inventoryLoginBtn2').onclick = () => { showAuthView('login'); openModal('authModal'); };
+        }
+    }
+
+    function renderInventoryPanel(filter = '') {
+        if (!cloudUser) return;
+        const term = filter.trim().toLowerCase();
+        const colors = defaultColors.filter(color => !term || color.id.toLowerCase().includes(term) || color.name.toLowerCase().includes(term));
+        const total = [...cloudInventory.values()].reduce((sum, value) => sum + value, 0);
+        const stocked = [...cloudInventory.values()].filter(value => value > 0).length;
+        const panel = document.getElementById('inventoryPanel');
+        panel.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>共 ${total} 颗</b><span style="color:#777">${stocked} 个色号有库存</span></div>
+            <div class="inventory-toolbar"><input id="stockSearch" placeholder="搜索色号或颜色"><button class="mini-btn" id="openBatchBtn">批量入库</button><button class="mini-btn secondary" id="openHistoryBtn">记录</button></div>
+            <div class="stock-list">${colors.map(color => `<div class="stock-row"><span class="dot" style="background:${color.hex}"></span><b>${escapeUi(color.id)}</b><span>${escapeUi(color.name)}</span><button class="mini-btn secondary adjust-stock" data-code="${escapeAttribute(color.id)}"><span class="qty">${cloudInventory.get(color.id) || 0}</span> 颗</button></div>`).join('')}</div>`;
+        document.getElementById('stockSearch').value = filter;
+        document.getElementById('stockSearch').oninput = event => renderInventoryPanel(event.target.value);
+        document.getElementById('openBatchBtn').onclick = () => openModal('batchModal');
+        document.getElementById('openHistoryBtn').onclick = () => { renderHistory(); openModal('historyModal'); };
+        panel.querySelectorAll('.adjust-stock').forEach(button => button.onclick = () => adjustStock(button.dataset.code));
+    }
+
+    async function adjustStock(code) {
+        const current = cloudInventory.get(code) || 0;
+        const answer = prompt(`盘点修正 ${code} 的实际库存数量：`, String(current));
+        if (answer === null) return;
+        const quantity = Number(answer);
+        if (!Number.isInteger(quantity) || quantity < 0) return showToast('请输入不小于0的整数');
+        try {
+            await api('/api/inventory/adjust', {method:'POST', body:{code,quantity}});
+            await refreshCloudData(); showToast(`${code} 已修正为 ${quantity} 颗`);
+        } catch (error) { showToast(error.message); }
+    }
+
+    async function submitBatchStock(event) {
+        event.preventDefault();
+        const submitButton = event.submitter;
+        const lines = document.getElementById('batchText').value.split(/\n+/).map(line => line.trim()).filter(Boolean);
+        const items = [];
+        for (const line of lines) {
+            const match = line.match(/^([a-z][a-z0-9]{0,5})\s*[,，:：\s]\s*(\d+)$/i);
+            if (!match) return showToast(`无法识别：${line}`);
+            const code = match[1].toUpperCase();
+            if (!mardInventoryCodes.has(code)) return showToast(`${code} 不是预置MARD色号`);
+            items.push({code,quantity:Number(match[2])});
+        }
+        try {
+            if (submitButton) submitButton.disabled = true;
+            await api('/api/inventory/batch-add', {method:'POST', body:{items,note:document.getElementById('batchNote').value}});
+            document.getElementById('batchText').value = '';
+            document.getElementById('batchNote').value = '';
+            closeModal('batchModal'); await refreshCloudData(); showToast('批量入库成功');
+        } catch (error) { showToast(error.message); }
+        finally { if (submitButton) submitButton.disabled = false; }
+    }
+
+    function patternCounts() {
+        const counts = new Map();
+        for (const row of pixelData) for (const code of row || []) if (code && mardInventoryCodes.has(code)) counts.set(code, (counts.get(code) || 0) + 1);
+        return counts;
+    }
+
+    function updateInventoryComparison() {
+        const box = document.getElementById('inventoryCompare');
+        const counts = patternCounts();
+        if (!cloudUser || !counts.size) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        const rows = [...counts].map(([code, required]) => {
+            const available = cloudInventory.get(code) || 0;
+            return {code,required,available,remaining:available-required,shortage:Math.max(0,required-available)};
+        }).sort((a,b) => b.shortage-a.shortage || b.required-a.required);
+        const shortages = rows.filter(row => row.shortage > 0);
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="compare-summary ${shortages.length ? 'bad':'good'}">${shortages.length ? `库存不足：${shortages.length} 个色号需要补货` : '库存充足，可以完成这张图'}</div>
+            <div class="compare-row" style="font-weight:600"><span>色号</span><span>需要</span><span>现有</span><span>${shortages.length?'缺少':'剩余'}</span></div>
+            ${rows.map(row => `<div class="compare-row ${row.shortage?'short':''}"><span>${escapeUi(row.code)}</span><span>${row.required}</span><span>${row.available}</span><span>${row.shortage ? `缺${row.shortage}` : row.remaining}</span></div>`).join('')}
+            <button class="btn ${shortages.length?'btn-secondary':'btn-success'}" id="commitInventoryBtn" style="margin:12px 0 0" ${shortages.length?'disabled':''}>${shortages.length?'库存不足，暂不能扣除':'确认制作并扣除库存'}</button>`;
+        if (!shortages.length) document.getElementById('commitInventoryBtn').onclick = () => openModal('projectModal');
+    }
+
+    async function submitProjectDeduction(event) {
+        event.preventDefault();
+        const submitButton = event.submitter;
+        const items = [...patternCounts()].map(([code,quantity]) => ({code,quantity}));
+        try {
+            if (submitButton) submitButton.disabled = true;
+            await api('/api/projects/commit', {method:'POST', body:{name:document.getElementById('projectName').value,gridWidth,gridHeight,items}});
+            document.getElementById('projectName').value = '';
+            closeModal('projectModal'); await refreshCloudData(); showToast('库存已扣除，作品记录已保存');
+        } catch (error) {
+            if (error.status === 409) await refreshCloudData();
+            showToast(error.message);
+        } finally { if (submitButton) submitButton.disabled = false; }
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('historyList');
+        if (!cloudHistory.length) { list.innerHTML = '<div class="inventory-empty">暂时没有库存记录</div>'; return; }
+        const labels = {purchase:'入库',adjust:'盘点',project:'作品扣除',undo:'撤销恢复'};
+        list.innerHTML = cloudHistory.map(tx => {
+            const detail = tx.items.map(item => `${item.color_code} ${item.delta>0?'+':''}${item.delta}（${item.before_qty}→${item.after_qty}）`).join('、');
+            const canUndo = tx.type === 'project' && tx.project?.status === 'completed';
+            return `<div class="history-item"><div class="history-head"><span>${labels[tx.type]||tx.type} · ${escapeUi(tx.note||'')}</span><span>${formatCloudDate(tx.created_at)}</span></div>
+                <div class="history-meta">${escapeUi(detail || '无明细')}</div>
+                ${canUndo ? `<button class="mini-btn danger undo-project" data-id="${escapeAttribute(tx.project_id)}" style="margin-top:8px">撤销扣除并恢复库存</button>`:''}</div>`;
+        }).join('');
+        list.querySelectorAll('.undo-project').forEach(button => button.onclick = async () => {
+            if (!confirm('确定撤销这次作品扣除并恢复库存吗？')) return;
+            try { await api('/api/projects/undo', {method:'POST',body:{projectId:button.dataset.id}}); await refreshCloudData(); renderHistory(); showToast('库存已恢复'); }
+            catch (error) { showToast(error.message); }
+        });
+    }
+
+    function formatCloudDate(seconds) {
+        return new Date(Number(seconds)*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    }
+
+    function escapeUi(value) {
+        return String(value).replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+    }
+
+    function escapeAttribute(value) { return escapeUi(value); }
+
+    // ==================== 模态框工具 ====================
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    window.closeModal = function(id) { document.getElementById(id).classList.remove('active'); }
+    document.querySelectorAll('.modal-overlay').forEach(m => {
+        m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('active'); });
+    });
+
+    // ==================== Toast ====================
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // ==================== 启动 ====================
+    init();
+    </script>
+</body>
+</html>
