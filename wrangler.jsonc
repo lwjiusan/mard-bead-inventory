@@ -16,6 +16,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "routes": [
+    {
+      "pattern": "pd.laiborui.top",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "APP_ENV": "test"
   }
