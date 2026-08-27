@@ -20,8 +20,12 @@ test('PBKDF2密码哈希可以验证且不会保存明文', async () => {
   assert.equal(await verifyPassword('wrong password', result.hash, result.salt, result.iterations), false);
 });
 
+test('PBKDF2默认迭代次数兼容Cloudflare Workers上限', async () => {
+  const result = await hashPassword('deployment compatibility test', 'fixed-test-salt');
+  assert.equal(result.iterations, 100000);
+});
+
 test('令牌哈希稳定', async () => {
   assert.equal(await sha256Hex('token'), await sha256Hex('token'));
   assert.equal((await sha256Hex('token')).length, 64);
 });
-

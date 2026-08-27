@@ -35,7 +35,8 @@ export async function sha256Hex(value) {
   return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
 }
 
-export async function hashPassword(password, salt = randomToken(18), iterations = 120000) {
+// Cloudflare Workers caps Web Crypto PBKDF2 at 100,000 iterations.
+export async function hashPassword(password, salt = randomToken(18), iterations = 100000) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations },
